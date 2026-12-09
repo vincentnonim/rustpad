@@ -14,7 +14,7 @@ pub mod common;
 
 #[tokio::test]
 async fn test_lost_wakeups() -> Result<()> {
-    pretty_env_logger::try_init().ok();
+    env_logger::try_init().ok();
     let filter = server(ServerConfig::default());
 
     expect_text(&filter, "stress", "").await;
@@ -73,7 +73,7 @@ async fn test_lost_wakeups() -> Result<()> {
 
 #[tokio::test]
 async fn test_large_document() -> Result<()> {
-    pretty_env_logger::try_init().ok();
+    env_logger::try_init().ok();
     let filter = server(ServerConfig::default());
 
     expect_text(&filter, "stress", "").await;
