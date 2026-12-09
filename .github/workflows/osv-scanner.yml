@@ -1,0 +1,26 @@
+name: osv-scanner
+
+# Fails when Cargo.lock or package-lock.json contain a known vulnerability
+# (GitHub then sends a notification). Runs weekly to catch new advisories.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Scan lockfiles
+        run: |
+          docker run --rm -v "$PWD:/src:ro" ghcr.io/google/osv-scanner:v2.7.1 \
+            scan source --lockfile /src/Cargo.lock --lockfile /src/package-lock.json

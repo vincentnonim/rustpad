@@ -1,8 +1,15 @@
 # Rustpad
 
-[![Docker Pulls](https://img.shields.io/docker/pulls/ekzhang/rustpad)](https://hub.docker.com/r/ekzhang/rustpad/)
-[![Docker Image Size](https://img.shields.io/docker/image-size/ekzhang/rustpad/latest)](https://hub.docker.com/r/ekzhang/rustpad/)
-[![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/ekzhang/rustpad/ci.yml)](https://github.com/ekzhang/rustpad/actions/workflows/ci.yml)
+> **Maintained fork** of [ekzhang/rustpad](https://github.com/ekzhang/rustpad)
+> (upstream inactive since February 2025): dependencies kept up to date
+> (Dependabot, weekly osv-scanner), multi-arch image built on GitHub Actions:
+>
+> ```
+> docker run --rm -dp 3030:3030 ghcr.io/vincentnonim/rustpad:latest
+> ```
+>
+> `linux/amd64` and `linux/arm64`, with provenance and SBOM attestations.
+> All credit for Rustpad goes to its author, Eric Zhang. See [SECURITY.md](SECURITY.md).
 
 **Rustpad** is an _efficient_ and _minimal_ open-source collaborative text
 editor based on the operational transformation algorithm. It lets users
