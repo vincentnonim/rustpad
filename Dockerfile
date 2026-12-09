@@ -2,8 +2,9 @@ FROM rust:1.100-alpine AS backend
 WORKDIR /home/rust/src
 RUN apk --no-cache add musl-dev openssl-dev
 COPY . .
-RUN cargo test --release --locked
-RUN cargo build --release --locked
+# Only the server is built natively; rustpad-wasm is built by wasm-pack below.
+RUN cargo test --release --locked -p rustpad-server
+RUN cargo build --release --locked -p rustpad-server
 
 # The WebAssembly and frontend outputs are architecture-independent:
 # build them natively on the build platform instead of emulating amd64.
@@ -32,7 +33,8 @@ FROM --platform=$BUILDPLATFORM node:26-alpine AS frontend
 WORKDIR /usr/src/app
 COPY package.json package-lock.json ./
 COPY --from=wasm /home/rust/src/rustpad-wasm/pkg rustpad-wasm/pkg
-RUN npm ci
+# No install scripts needed (esbuild uses its prebuilt optional package).
+RUN npm ci --ignore-scripts
 COPY . .
 ARG GITHUB_SHA
 ENV VITE_SHA=${GITHUB_SHA}
