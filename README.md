@@ -98,6 +98,46 @@ following environment variables on startup:
 - `RUST_LOG`: Directives that control application logging, see the
   [env_logger](https://docs.rs/env_logger/#enabling-logging) docs for more
   information.
+- `RUSTPAD_HTPASSWD`: Path to an htpasswd file. If provided, every route
+  (pages, API and WebSocket) requires HTTP Basic authentication. See
+  [Authentication](#authentication).
+- `RUSTPAD_TRUSTED_USER_HEADER`: Name of a header set by an authenticating
+  reverse proxy, such as `X-Forwarded-User`. If provided, requests without this
+  header are refused. See [Authentication](#authentication).
+
+### Authentication
+
+Authentication is disabled by default: anyone who can reach the server can open
+and edit any document. Two modes are available, and only one can be enabled at
+a time.
+
+**HTTP Basic authentication** (`RUSTPAD_HTPASSWD`). Create the file with one line
+per user, using bcrypt hashes only:
+
+```
+htpasswd -nB alice > htpasswd
+docker run --rm -dp 3030:3030 \
+  -v "$PWD/htpasswd:/htpasswd:ro" -e RUSTPAD_HTPASSWD=/htpasswd \
+  ghcr.io/vincentnonim/rustpad
+```
+
+The file is read once at startup: restart the server after changing it. It must
+be readable by the container user (UID 1000). Failed attempts are logged with
+the user name. Serve Rustpad over HTTPS, since Basic authentication sends the
+password with every request. If a reverse proxy also checks Basic
+authentication, it must forward the `Authorization` header (with Traefik, do
+not set `removeHeader`).
+
+**Authenticating proxy** (`RUSTPAD_TRUSTED_USER_HEADER`). Rustpad accepts any
+request that carries a non-empty value in this header, as set by oauth2-proxy,
+Authelia, Authentik, Traefik forward-auth and similar tools. This is how to use
+single sign-on (OIDC, LDAP, multi-factor authentication) with Rustpad.
+
+> [!WARNING]
+> Rustpad does not check where the header comes from. Use this mode only if
+> the server cannot be reached except through the proxy (no published port,
+> private network), and if the proxy removes the header from incoming requests
+> before setting it.
 
 ## Deployment
 

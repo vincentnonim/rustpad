@@ -12,8 +12,9 @@ use serde::Serialize;
 use tokio::time::{self, Instant};
 use warp::{filters::BoxedFilter, ws::Ws, Filter, Rejection, Reply};
 
-use crate::{database::Database, rustpad::Rustpad};
+use crate::{auth::Auth, database::Database, rustpad::Rustpad};
 
+pub mod auth;
 pub mod database;
 mod ot;
 mod rustpad;
@@ -76,6 +77,8 @@ pub struct ServerConfig {
     pub expiry_days: u32,
     /// Database object, for persistence if desired.
     pub database: Option<Database>,
+    /// Access control applied to every route, disabled by default.
+    pub auth: Auth,
 }
 
 impl Default for ServerConfig {
@@ -83,15 +86,16 @@ impl Default for ServerConfig {
         Self {
             expiry_days: 1,
             database: None,
+            auth: Auth::None,
         }
     }
 }
 
 /// A combined filter handling all server routes.
 pub fn server(config: ServerConfig) -> BoxedFilter<(impl Reply,)> {
-    warp::path("api")
-        .and(backend(config))
-        .or(frontend())
+    auth::filter(config.auth.clone())
+        .and(warp::path("api").and(backend(config)).or(frontend()))
+        .recover(auth::recover)
         .boxed()
 }
 
