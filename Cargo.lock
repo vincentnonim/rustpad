@@ -1382,7 +1382,6 @@ version = "0.1.0"
 dependencies = [
  "bytecount",
  "console_error_panic_hook",
- "js-sys",
  "operational-transform",
  "serde",
  "serde_json",
