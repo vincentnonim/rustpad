@@ -1,18 +1,34 @@
-FROM rust:alpine AS backend
+FROM rust:1.100-alpine AS backend
 WORKDIR /home/rust/src
 RUN apk --no-cache add musl-dev openssl-dev
 COPY . .
-RUN cargo test --release
-RUN cargo build --release
+RUN cargo test --release --locked
+RUN cargo build --release --locked
 
-FROM --platform=amd64 rust:alpine AS wasm
+# The WebAssembly and frontend outputs are architecture-independent:
+# build them natively on the build platform instead of emulating amd64.
+FROM --platform=$BUILDPLATFORM rust:1.100-alpine AS wasm
+ARG WASM_PACK_VERSION=0.15.1
 WORKDIR /home/rust/src
 RUN apk --no-cache add curl musl-dev
-RUN curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+RUN set -eu; \
+    arch="$(uname -m)"; \
+    case "$arch" in \
+      x86_64)  sha=410101009739b9d01c7d5affaaad6e9c9a24b4cba6791a4805db8e89b9bf7af2 ;; \
+      aarch64) sha=7004853c7925ae1984033b5f25866ec604bbc921ef956d5e6c5595bc5af6d30c ;; \
+      *) echo "unsupported build architecture: $arch" >&2; exit 1 ;; \
+    esac; \
+    name="wasm-pack-v${WASM_PACK_VERSION}-${arch}-unknown-linux-musl"; \
+    curl -sSfLo /tmp/wasm-pack.tar.gz \
+      "https://github.com/rustwasm/wasm-pack/releases/download/v${WASM_PACK_VERSION}/${name}.tar.gz"; \
+    echo "${sha}  /tmp/wasm-pack.tar.gz" | sha256sum -c -; \
+    tar -xzf /tmp/wasm-pack.tar.gz -C /tmp; \
+    install -m 0755 "/tmp/${name}/wasm-pack" /usr/local/bin/wasm-pack; \
+    rm -rf /tmp/wasm-pack.tar.gz "/tmp/${name}"
 COPY . .
 RUN wasm-pack build rustpad-wasm
 
-FROM --platform=amd64 node:lts-alpine AS frontend
+FROM --platform=$BUILDPLATFORM node:26-alpine AS frontend
 WORKDIR /usr/src/app
 COPY package.json package-lock.json ./
 COPY --from=wasm /home/rust/src/rustpad-wasm/pkg rustpad-wasm/pkg
