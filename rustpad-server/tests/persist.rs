@@ -28,7 +28,7 @@ fn temp_sqlite_uri() -> Result<String> {
 
 #[tokio::test]
 async fn test_database() -> Result<()> {
-    pretty_env_logger::try_init().ok();
+    env_logger::try_init().ok();
 
     let database = Database::new(&temp_sqlite_uri()?).await?;
 
@@ -61,7 +61,7 @@ async fn test_database() -> Result<()> {
 
 #[tokio::test]
 async fn test_persist() -> Result<()> {
-    pretty_env_logger::try_init().ok();
+    env_logger::try_init().ok();
 
     let filter = server(ServerConfig {
         expiry_days: 2,

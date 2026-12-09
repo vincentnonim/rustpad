@@ -9,7 +9,7 @@ pub mod common;
 
 #[tokio::test]
 async fn test_two_users() -> Result<()> {
-    pretty_env_logger::try_init().ok();
+    env_logger::try_init().ok();
     let filter = server(ServerConfig::default());
 
     let mut client = connect(&filter, "foobar").await?;
@@ -53,7 +53,7 @@ async fn test_two_users() -> Result<()> {
 
 #[tokio::test]
 async fn test_invalid_user() -> Result<()> {
-    pretty_env_logger::try_init().ok();
+    env_logger::try_init().ok();
     let filter = server(ServerConfig::default());
 
     let mut client = connect(&filter, "foobar").await?;
@@ -68,7 +68,7 @@ async fn test_invalid_user() -> Result<()> {
 
 #[tokio::test]
 async fn test_leave_rejoin() -> Result<()> {
-    pretty_env_logger::try_init().ok();
+    env_logger::try_init().ok();
     let filter = server(ServerConfig::default());
 
     let mut client = connect(&filter, "foobar").await?;
@@ -113,7 +113,7 @@ async fn test_leave_rejoin() -> Result<()> {
 
 #[tokio::test]
 async fn test_cursors() -> Result<()> {
-    pretty_env_logger::try_init().ok();
+    env_logger::try_init().ok();
     let filter = server(ServerConfig::default());
 
     let mut client = connect(&filter, "foobar").await?;

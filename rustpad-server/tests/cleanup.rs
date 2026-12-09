@@ -13,7 +13,7 @@ pub mod common;
 
 #[tokio::test]
 async fn test_cleanup() -> Result<()> {
-    pretty_env_logger::try_init().ok();
+    env_logger::try_init().ok();
     let filter = server(ServerConfig {
         expiry_days: 2,
         ..ServerConfig::default()

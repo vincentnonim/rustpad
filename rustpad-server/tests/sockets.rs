@@ -14,7 +14,7 @@ pub mod common;
 
 #[tokio::test]
 async fn test_single_operation() -> Result<()> {
-    pretty_env_logger::try_init().ok();
+    env_logger::try_init().ok();
     let filter = server(ServerConfig::default());
 
     expect_text(&filter, "foobar", "").await;
@@ -53,7 +53,7 @@ async fn test_single_operation() -> Result<()> {
 
 #[tokio::test]
 async fn test_invalid_operation() -> Result<()> {
-    pretty_env_logger::try_init().ok();
+    env_logger::try_init().ok();
     let filter = server(ServerConfig::default());
 
     expect_text(&filter, "foobar", "").await;
@@ -79,7 +79,7 @@ async fn test_invalid_operation() -> Result<()> {
 
 #[tokio::test]
 async fn test_concurrent_transform() -> Result<()> {
-    pretty_env_logger::try_init().ok();
+    env_logger::try_init().ok();
     let filter = server(ServerConfig::default());
 
     // Connect the first client
@@ -198,7 +198,7 @@ async fn test_concurrent_transform() -> Result<()> {
 
 #[tokio::test]
 async fn test_set_language() -> Result<()> {
-    pretty_env_logger::try_init().ok();
+    env_logger::try_init().ok();
     let filter = server(ServerConfig::default());
 
     let mut client = connect(&filter, "foobar").await?;
