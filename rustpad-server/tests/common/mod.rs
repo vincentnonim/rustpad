@@ -21,6 +21,12 @@ impl JsonSocket {
     }
 }
 
+impl From<WsClient> for JsonSocket {
+    fn from(client: WsClient) -> Self {
+        Self(client)
+    }
+}
+
 /// Connect a new test client WebSocket.
 pub async fn connect(
     filter: &BoxedFilter<(impl Reply + 'static,)>,
