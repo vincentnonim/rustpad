@@ -1,11 +1,31 @@
-import { Box, Flex, HStack, Icon, Text, useToast } from "@chakra-ui/react";
+import {
+  Box,
+  Flex,
+  HStack,
+  Icon,
+  IconButton,
+  Text,
+  Tooltip,
+  useToast,
+} from "@chakra-ui/react";
 import Editor from "@monaco-editor/react";
-import { editor } from "monaco-editor/esm/vs/editor/editor.api";
+import {
+  KeyCode,
+  KeyMod,
+  editor,
+} from "monaco-editor/esm/vs/editor/editor.api";
 import { useEffect, useRef, useState } from "react";
-import { VscChevronRight, VscFolderOpened, VscGist } from "react-icons/vsc";
+import {
+  VscChevronRight,
+  VscFolderOpened,
+  VscGist,
+  VscLayoutSidebarLeft,
+  VscLayoutSidebarLeftOff,
+} from "react-icons/vsc";
 import useLocalStorageState from "use-local-storage-state";
 
 import rustpadRaw from "../rustpad-server/src/rustpad.rs?raw";
+import ConnectionStatus from "./ConnectionStatus";
 import Footer from "./Footer";
 import ReadCodeConfirm from "./ReadCodeConfirm";
 import Sidebar from "./Sidebar";
@@ -45,6 +65,10 @@ function App() {
   const [darkMode, setDarkMode] = useLocalStorageState("darkMode", {
     defaultValue: false,
   });
+  const [sidebarHidden, setSidebarHidden] = useLocalStorageState(
+    "sidebarHidden",
+    { defaultValue: false },
+  );
   const rustpad = useRef<Rustpad>();
   const id = useHash();
 
@@ -137,6 +161,36 @@ function App() {
     setDarkMode(!darkMode);
   }
 
+  // Ctrl+B / Cmd+B toggles the sidebar, as in VS Code: in the editor through
+  // a Monaco keybinding, elsewhere on the page through a window listener.
+  useEffect(() => {
+    const toggle = () => setSidebarHidden((hidden) => !hidden);
+    const onKeyDown = (event: KeyboardEvent) => {
+      // Already handled by the Monaco keybinding.
+      if (event.defaultPrevented) return;
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === "b"
+      ) {
+        event.preventDefault();
+        toggle();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    const binding = editor?.addAction({
+      id: "rustpad.toggleSidebar",
+      label: "Toggle Sidebar",
+      keybindings: [KeyMod.CtrlCmd | KeyCode.KeyB],
+      run: toggle,
+    });
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      binding?.dispose();
+    };
+  }, [editor, setSidebarHidden]);
+
   return (
     <Flex
       direction="column"
@@ -157,6 +211,7 @@ function App() {
       </Box>
       <Flex flex="1 0" minH={0}>
         <Sidebar
+          hidden={sidebarHidden}
           documentId={id}
           connection={connection}
           darkMode={darkMode}
@@ -188,6 +243,42 @@ function App() {
             px={3.5}
             flexShrink={0}
           >
+            <Tooltip
+              label={`${sidebarHidden ? "Show" : "Hide"} sidebar (Ctrl+B)`}
+              fontSize="xs"
+              openDelay={500}
+            >
+              <IconButton
+                aria-label={sidebarHidden ? "Show sidebar" : "Hide sidebar"}
+                aria-pressed={!sidebarHidden}
+                icon={
+                  <Icon
+                    as={
+                      sidebarHidden
+                        ? VscLayoutSidebarLeftOff
+                        : VscLayoutSidebarLeft
+                    }
+                  />
+                }
+                display={{ base: "none", sm: "inline-flex" }}
+                size="xs"
+                variant="ghost"
+                color="inherit"
+                fontSize="md"
+                ml={-1.5}
+                mr={0.5}
+                onClick={() => setSidebarHidden(!sidebarHidden)}
+              />
+            </Tooltip>
+            {sidebarHidden && (
+              <Box display={{ base: "none", sm: "inline-flex" }} mr={1}>
+                <ConnectionStatus
+                  compact
+                  connection={connection}
+                  darkMode={darkMode}
+                />
+              </Box>
+            )}
             <Icon as={VscFolderOpened} fontSize="md" color="blue.500" />
             <Text>documents</Text>
             <Icon as={VscChevronRight} fontSize="md" />
