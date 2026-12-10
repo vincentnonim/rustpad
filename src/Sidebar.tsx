@@ -21,6 +21,7 @@ import languages from "./languages.json";
 import type { UserInfo } from "./rustpad";
 
 export type SidebarProps = {
+  hidden?: boolean;
   documentId: string;
   connection: "connected" | "disconnected" | "desynchronized";
   darkMode: boolean;
@@ -35,6 +36,7 @@ export type SidebarProps = {
 };
 
 function Sidebar({
+  hidden = false,
   documentId,
   connection,
   darkMode,
@@ -66,7 +68,7 @@ function Sidebar({
   return (
     <Container
       w={{ base: "3xs", md: "2xs", lg: "xs" }}
-      display={{ base: "none", sm: "block" }}
+      display={hidden ? "none" : { base: "none", sm: "block" }}
       bgColor={darkMode ? "#252526" : "#f3f3f3"}
       overflowY="auto"
       maxW="full"
