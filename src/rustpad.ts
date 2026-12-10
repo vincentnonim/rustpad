@@ -28,6 +28,10 @@ export type UserInfo = {
 class Rustpad {
   private ws?: WebSocket;
   private connecting?: boolean;
+  /** Socket being opened, not yet assigned to `this.ws`. */
+  private pending?: WebSocket;
+  /** Set by `dispose()`: events from old sockets are then ignored. */
+  private disposed: boolean = false;
   private recentFailures: number = 0;
   private readonly model: editor.ITextModel;
   private readonly onChangeHandle: IDisposable;
@@ -87,13 +91,20 @@ class Rustpad {
 
   /** Destroy this Rustpad instance and close any sockets. */
   dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
     window.clearInterval(this.tryConnectId);
     window.clearInterval(this.resetFailuresId);
     this.onSelectionHandle.dispose();
     this.onCursorHandle.dispose();
     this.onChangeHandle.dispose();
     window.removeEventListener("beforeunload", this.beforeUnload);
+    // The close event of these sockets may arrive after a new instance has
+    // connected (slow proxies): their handlers ignore it once disposed.
     this.ws?.close();
+    this.pending?.close();
+    this.ws = undefined;
+    this.pending = undefined;
   }
 
   /** Try to set the language of the editor, if connected. */
@@ -120,10 +131,16 @@ class Rustpad {
    * to falsy values.
    */
   private tryConnect() {
-    if (this.connecting || this.ws) return;
+    if (this.disposed || this.connecting || this.ws) return;
     this.connecting = true;
     const ws = new WebSocket(this.options.uri);
+    this.pending = ws;
     ws.onopen = () => {
+      if (this.disposed) {
+        ws.close();
+        return;
+      }
+      this.pending = undefined;
       this.connecting = false;
       this.ws = ws;
       this.options.onConnected?.();
@@ -136,7 +153,8 @@ class Rustpad {
       }
     };
     ws.onclose = () => {
-      if (this.ws) {
+      if (this.disposed) return;
+      if (this.ws === ws) {
         this.ws = undefined;
         this.options.onDisconnected?.();
         if (++this.recentFailures >= 5) {
@@ -145,11 +163,13 @@ class Rustpad {
           this.dispose();
           this.options.onDesynchronized?.();
         }
-      } else {
+      } else if (this.pending === ws) {
+        this.pending = undefined;
         this.connecting = false;
       }
     };
     ws.onmessage = ({ data }) => {
+      if (this.disposed) return;
       if (typeof data === "string") {
         this.handleMessage(JSON.parse(data));
       }
