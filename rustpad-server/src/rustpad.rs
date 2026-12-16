@@ -14,6 +14,15 @@ use warp::ws::{Message, WebSocket};
 
 use crate::{database::PersistedDocument, ot::transform_index};
 
+/// Soft limit on the size of one `History` message sent to a client.
+///
+/// The initial history of a long editing session can reach hundreds of
+/// kilobytes. Some TLS-inspecting proxies corrupt such large WebSocket frames
+/// (the browser reports "invalid frame header"), so the operations are sent
+/// in several smaller messages. A single operation larger than this limit is
+/// still sent in one message.
+const MAX_HISTORY_MESSAGE_BYTES: usize = 16 * 1024;
+
 /// The main object representing a collaborative session.
 pub struct Rustpad {
     /// State modified by critical sections of the code.
@@ -216,14 +225,8 @@ impl Rustpad {
     async fn send_initial(&self, id: u64, socket: &mut WebSocket) -> Result<usize> {
         socket.send(ServerMsg::Identity(id).into()).await?;
         let mut messages = Vec::new();
-        let revision = {
+        let operations = {
             let state = self.state.read();
-            if !state.operations.is_empty() {
-                messages.push(ServerMsg::History {
-                    start: 0,
-                    operations: state.operations.clone(),
-                });
-            }
             if let Some(language) = &state.language {
                 messages.push(ServerMsg::Language(language.clone()));
             }
@@ -239,9 +242,10 @@ impl Rustpad {
                     data: data.clone(),
                 });
             }
-            state.operations.len()
+            state.operations.clone()
         };
-        for msg in messages {
+        let revision = operations.len();
+        for msg in history_messages(0, operations).chain(messages) {
             socket.send(msg.into()).await?;
         }
         Ok(revision)
@@ -258,8 +262,7 @@ impl Rustpad {
             }
         };
         let num_ops = operations.len();
-        if num_ops > 0 {
-            let msg = ServerMsg::History { start, operations };
+        for msg in history_messages(start, operations) {
             socket.send(msg.into()).await?;
         }
         Ok(start + num_ops)
@@ -337,4 +340,38 @@ impl Rustpad {
         state.text = new_text;
         Ok(())
     }
+}
+
+/// Splits operations into `History` messages of at most about
+/// [`MAX_HISTORY_MESSAGE_BYTES`] each, the first one starting at `start`.
+fn history_messages(
+    start: usize,
+    operations: Vec<UserOperation>,
+) -> impl Iterator<Item = ServerMsg> {
+    let mut chunks: Vec<Vec<UserOperation>> = Vec::new();
+    let mut current = Vec::new();
+    let mut current_bytes = 0;
+    for operation in operations {
+        let bytes = serde_json::to_string(&operation)
+            .map(|s| s.len() + 1)
+            .unwrap_or(0);
+        if !current.is_empty() && current_bytes + bytes > MAX_HISTORY_MESSAGE_BYTES {
+            chunks.push(std::mem::take(&mut current));
+            current_bytes = 0;
+        }
+        current.push(operation);
+        current_bytes += bytes;
+    }
+    if !current.is_empty() {
+        chunks.push(current);
+    }
+    let mut start = start;
+    chunks.into_iter().map(move |operations| {
+        let msg_start = start;
+        start += operations.len();
+        ServerMsg::History {
+            start: msg_start,
+            operations,
+        }
+    })
 }

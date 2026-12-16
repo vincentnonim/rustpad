@@ -228,3 +228,46 @@ async fn test_set_language() -> Result<()> {
     expect_text(&filter, "foobar", "").await;
     Ok(())
 }
+
+#[tokio::test]
+async fn test_large_history_is_split() -> Result<()> {
+    env_logger::try_init().ok();
+    let filter = server(ServerConfig::default());
+
+    let mut writer = connect(&filter, "foobar").await?;
+    assert_eq!(writer.recv().await?, json!({ "Identity": 0 }));
+
+    // Many small edits: the whole history is well over 16 KiB.
+    let count = 2000;
+    for revision in 0..count {
+        let mut operation = OperationSeq::default();
+        operation.retain(revision as u64);
+        operation.insert("x");
+        let msg = json!({ "Edit": { "revision": revision, "operation": operation } });
+        writer.send(&msg).await;
+        writer.recv().await?;
+    }
+
+    let mut reader = connect(&filter, "foobar").await?;
+    assert_eq!(reader.recv().await?, json!({ "Identity": 1 }));
+    let mut received = 0;
+    let mut messages = 0;
+    while received < count {
+        let msg = reader.recv().await?;
+        let text = msg.to_string();
+        assert!(
+            text.len() <= 16 * 1024 + 100,
+            "message too large: {}",
+            text.len()
+        );
+        let history = &msg["History"];
+        assert_eq!(history["start"], json!(received));
+        received += history["operations"].as_array().unwrap().len();
+        messages += 1;
+    }
+    assert_eq!(received, count);
+    assert!(messages > 1, "history was not split");
+
+    expect_text(&filter, "foobar", &"x".repeat(count)).await;
+    Ok(())
+}
