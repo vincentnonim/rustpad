@@ -27,6 +27,12 @@ function openDocument(id: string) {
   window.location.hash = id;
 }
 
+/** Ref callback: focuses a new input and selects its text. */
+function focusAndSelect(input: HTMLInputElement | null) {
+  input?.focus();
+  input?.select();
+}
+
 /** Documents recently opened in this browser, with a "new document" button. */
 function DocumentList({
   documents,
@@ -81,12 +87,11 @@ function DocumentList({
               {renaming === doc.id ? (
                 <Input
                   size="xs"
-                  autoFocus
+                  ref={focusAndSelect}
                   defaultValue={doc.name ?? doc.title ?? ""}
                   placeholder={doc.id}
                   bgColor={darkMode ? "#3c3c3c" : "white"}
                   onClick={(event) => event.stopPropagation()}
-                  onFocus={(event) => event.target.select()}
                   onBlur={(event) => {
                     onRename(doc.id, event.target.value.trim());
                     setRenaming(undefined);
