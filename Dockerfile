@@ -38,6 +38,9 @@ RUN npm ci --ignore-scripts
 COPY . .
 ARG GITHUB_SHA
 ENV VITE_SHA=${GITHUB_SHA}
+# Release tag (e.g. v1.1.1) for builds of a tag, empty otherwise.
+ARG RUSTPAD_VERSION
+ENV VITE_VERSION=${RUSTPAD_VERSION}
 RUN npm run check
 RUN npm run build
 
