@@ -33,6 +33,10 @@ import animals from "./animals.json";
 import languages from "./languages.json";
 import Rustpad, { UserInfo } from "./rustpad";
 import useHash from "./useHash";
+import useRecentDocuments, {
+  documentLabel,
+  titleFromText,
+} from "./useRecentDocuments";
 
 function getWsUri(id: string) {
   let url = new URL(`api/socket/${id}`, window.location.href);
@@ -71,6 +75,9 @@ function App() {
   );
   const rustpad = useRef<Rustpad>();
   const id = useHash();
+  const recent = useRecentDocuments(id);
+  const currentDoc = recent.documents.find((doc) => doc.id === id);
+  const updateRecent = recent.update;
 
   const [readCodeConfirmOpen, setReadCodeConfirmOpen] = useState(false);
 
@@ -106,6 +113,23 @@ function App() {
       };
     }
   }, [id, editor, toast, setUsers]);
+
+  // Keep the first line of the document as its title in the list.
+  useEffect(() => {
+    const model = editor?.getModel();
+    if (!editor || !model) return;
+    let timer: number | undefined;
+    const save = () =>
+      updateRecent(id, { title: titleFromText(model.getValue()) });
+    const handle = editor.onDidChangeModelContent(() => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(save, 1000);
+    });
+    return () => {
+      window.clearTimeout(timer);
+      handle.dispose();
+    };
+  }, [editor, id, updateRecent]);
 
   useEffect(() => {
     if (connection === "connected") {
@@ -213,6 +237,11 @@ function App() {
         <Sidebar
           hidden={sidebarHidden}
           documentId={id}
+          documents={recent.documents}
+          onRenameDocument={(docId, name) =>
+            recent.update(docId, { name: name || undefined })
+          }
+          onRemoveDocument={recent.remove}
           connection={connection}
           darkMode={darkMode}
           language={language}
@@ -283,7 +312,9 @@ function App() {
             <Text>documents</Text>
             <Icon as={VscChevronRight} fontSize="md" />
             <Icon as={VscGist} fontSize="md" color="purple.500" />
-            <Text>{id}</Text>
+            <Text noOfLines={1} title={`#${id}`}>
+              {currentDoc ? documentLabel(currentDoc) : id}
+            </Text>
           </HStack>
           <Box flex={1} minH={0}>
             <Editor

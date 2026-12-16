@@ -16,13 +16,18 @@ import {
 import { VscRepo } from "react-icons/vsc";
 
 import ConnectionStatus from "./ConnectionStatus";
+import DocumentList from "./DocumentList";
 import User from "./User";
 import languages from "./languages.json";
 import type { UserInfo } from "./rustpad";
+import type { RecentDocument } from "./useRecentDocuments";
 
 export type SidebarProps = {
   hidden?: boolean;
   documentId: string;
+  documents: RecentDocument[];
+  onRenameDocument: (id: string, name: string) => void;
+  onRemoveDocument: (id: string) => void;
   connection: "connected" | "disconnected" | "desynchronized";
   darkMode: boolean;
   language: string;
@@ -38,6 +43,9 @@ export type SidebarProps = {
 function Sidebar({
   hidden = false,
   documentId,
+  documents,
+  onRenameDocument,
+  onRemoveDocument,
   connection,
   darkMode,
   language,
@@ -76,6 +84,14 @@ function Sidebar({
       py={4}
     >
       <ConnectionStatus darkMode={darkMode} connection={connection} />
+
+      <DocumentList
+        documents={documents}
+        currentId={documentId}
+        darkMode={darkMode}
+        onRename={onRenameDocument}
+        onRemove={onRemoveDocument}
+      />
 
       <Flex justifyContent="space-between" mt={4} mb={1.5} w="full">
         <Heading size="sm">Dark Mode</Heading>
