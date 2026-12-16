@@ -10,7 +10,7 @@ use dashmap::DashMap;
 use log::{error, info};
 use serde::Serialize;
 use tokio::time::{self, Instant};
-use warp::{filters::BoxedFilter, ws::Ws, Filter, Rejection, Reply};
+use warp::{filters::BoxedFilter, http::header::CACHE_CONTROL, ws::Ws, Filter, Rejection, Reply};
 
 use crate::{auth::Auth, database::Database, rustpad::Rustpad};
 
@@ -100,8 +100,20 @@ pub fn server(config: ServerConfig) -> BoxedFilter<(impl Reply,)> {
 }
 
 /// Construct routes for static files from React.
+///
+/// Files in `assets/` have a content hash in their name and are cached for a
+/// year. Other files (`index.html`...) must be revalidated, otherwise browsers
+/// may keep an old `index.html`, pointing to assets that no longer exist,
+/// for hours after an upgrade.
 fn frontend() -> BoxedFilter<(impl Reply,)> {
-    warp::fs::dir("dist").boxed()
+    let assets = warp::path("assets")
+        .and(warp::fs::dir("dist/assets"))
+        .map(|file| {
+            warp::reply::with_header(file, CACHE_CONTROL, "public, max-age=31536000, immutable")
+        });
+    let other =
+        warp::fs::dir("dist").map(|file| warp::reply::with_header(file, CACHE_CONTROL, "no-cache"));
+    assets.or(other).unify().boxed()
 }
 
 /// Construct backend routes, including WebSocket handlers.
