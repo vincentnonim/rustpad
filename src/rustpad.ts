@@ -6,6 +6,8 @@ import type {
 } from "monaco-editor/esm/vs/editor/editor.api";
 import { OpSeq } from "rustpad-wasm";
 
+import { JsonOp, splitOperation } from "./splitOperation";
+
 /** Options passed in to the Rustpad constructor. */
 export type RustpadOptions = {
   readonly uri: string;
@@ -225,10 +227,11 @@ class Rustpad {
       console.warn("Received serverAck with no outstanding operation.");
       return;
     }
-    this.outstanding = this.buffer;
+    const next = this.buffer;
+    this.outstanding = undefined;
     this.buffer = undefined;
-    if (this.outstanding) {
-      this.sendOperation(this.outstanding);
+    if (next) {
+      this.setOutstanding(next);
     }
   }
 
@@ -248,14 +251,29 @@ class Rustpad {
 
   private applyClient(operation: OpSeq) {
     if (!this.outstanding) {
-      this.sendOperation(operation);
-      this.outstanding = operation;
+      this.setOutstanding(operation);
     } else if (!this.buffer) {
       this.buffer = operation;
     } else {
       this.buffer = this.buffer.compose(operation);
     }
     this.transformCursors(operation);
+  }
+
+  /**
+   * Sends `operation` to the server. A large operation is split: only its
+   * first part is sent now, the rest goes in front of the buffer and is sent
+   * once the server has acknowledged the first part.
+   */
+  private setOutstanding(operation: OpSeq) {
+    const parts = splitOperation(JSON.parse(operation.to_string()));
+    if (parts) {
+      const rest = fromJson(parts[1]);
+      operation = fromJson(parts[0]);
+      this.buffer = this.buffer ? rest.compose(this.buffer)! : rest;
+    }
+    this.outstanding = operation;
+    this.sendOperation(operation);
   }
 
   private sendOperation(operation: OpSeq) {
@@ -473,6 +491,17 @@ type ServerMsg = {
     data: CursorData;
   };
 };
+
+/** Builds an `OpSeq` from its JSON form, merging adjacent components. */
+function fromJson(ops: JsonOp): OpSeq {
+  const operation = OpSeq.new();
+  for (const op of ops) {
+    if (typeof op === "string") operation.insert(op);
+    else if (op >= 0) operation.retain(op);
+    else operation.delete(-op);
+  }
+  return operation;
+}
 
 /** Returns the number of Unicode codepoints in a string. */
 function unicodeLength(str: string): number {
