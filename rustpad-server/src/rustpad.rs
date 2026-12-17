@@ -19,9 +19,11 @@ use crate::{database::PersistedDocument, ot::transform_index};
 /// The initial history of a long editing session can reach hundreds of
 /// kilobytes. Some TLS-inspecting proxies corrupt such large WebSocket frames
 /// (the browser reports "invalid frame header"), so the operations are sent
-/// in several smaller messages. A single operation larger than this limit is
-/// still sent in one message.
-const MAX_HISTORY_MESSAGE_BYTES: usize = 16 * 1024;
+/// in several smaller messages. One proxy was seen breaking frames of about
+/// 16 KiB, while frames of 8 KiB went through. A single operation larger than
+/// this limit is still sent in one message: the client splits its own
+/// operations to the same size (`src/splitOperation.ts`).
+const MAX_HISTORY_MESSAGE_BYTES: usize = 8 * 1024;
 
 /// The main object representing a collaborative session.
 pub struct Rustpad {

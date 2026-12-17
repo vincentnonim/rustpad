@@ -256,7 +256,7 @@ async fn test_large_history_is_split() -> Result<()> {
         let msg = reader.recv().await?;
         let text = msg.to_string();
         assert!(
-            text.len() <= 16 * 1024 + 100,
+            text.len() <= 8 * 1024 + 100,
             "message too large: {}",
             text.len()
         );
